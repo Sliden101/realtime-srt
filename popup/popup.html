@@ -12,7 +12,7 @@
     <header class="header">
       <div class="header-brand">
         <div class="brand-icon">
-          <!-- Lucide Subtitles / Languages icon -->
+          <!-- Lucide Subtitles icon -->
           <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M7 13h4"/><path d="M15 13h2"/><path d="M7 9h2"/><path d="M13 9h4"/><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
           </svg>
@@ -48,6 +48,29 @@
           <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
         </svg>
         <span id="mediaStatusText">Scanning active tab for audio...</span>
+      </div>
+
+      <!-- DRM Banner (Shown only on real DRM sites) -->
+      <div id="drmNotice" class="drm-banner" style="display: none;">
+        <span>🔒 DRM Protected Stream detected.</span>
+        <button id="btnSwitchToLoopback" class="btn-link" style="color: #FCD34D;">Use System Audio Loopback &rarr;</button>
+      </div>
+    </div>
+
+    <!-- Audio Source Selector (HTML5 vs System Loopback for DRM) -->
+    <div class="card compact-card">
+      <div class="card-header">
+        <span class="card-title">Audio Source</span>
+      </div>
+      <div class="source-toggle-group">
+        <label class="source-radio-label">
+          <input type="radio" name="audioSourceMode" value="mediaElement" checked id="radioMediaElement">
+          <span>🎬 HTML5 Video (Auto)</span>
+        </label>
+        <label class="source-radio-label">
+          <input type="radio" name="audioSourceMode" value="loopback" id="radioLoopback">
+          <span>🎙️ Loopback / DRM</span>
+        </label>
       </div>
     </div>
 

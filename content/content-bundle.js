@@ -1,6 +1,6 @@
 /**
  * RealTime Audio Trans - Self-Contained Content Script Bundle
- * Dual Subtitle (English + Source Language) & Multi-Track SRT Support.
+ * Supports HTML5 Video Capture, System Loopback Audio (for DRM), Dual Subtitles, and Multi-Track SRT.
  */
 (() => {
   if (window.__REALTIME_TRANS_INJECTED__) return;
@@ -83,10 +83,6 @@
       this.consecutiveSilenceMs = 0;
       this.isSpeaking = false;
       this.chunkStartMediaTime = 0;
-
-      this.totalProcessedBlocks = 0;
-      this.totalSilentBlocks = 0;
-      this.onDrmSilenceDetected = options.onDrmSilenceDetected || (() => {});
     }
 
     setSilenceThreshold(db) {
@@ -104,14 +100,6 @@
       const db = 20 * Math.log10(rms + 1e-9);
       const isSpeech = db > this.silenceThresholdDb;
       const blockDurationMs = (samples.length / this.sampleRate) * 1000;
-
-      this.totalProcessedBlocks++;
-      if (db < -85) {
-        this.totalSilentBlocks++;
-        if (this.totalProcessedBlocks > 80 && (this.totalSilentBlocks / this.totalProcessedBlocks) > 0.98) {
-          this.onDrmSilenceDetected();
-        }
-      }
 
       if (isSpeech) {
         if (!this.isSpeaking) {
@@ -194,13 +182,11 @@
       this.preRollBuffer.fill(0);
       this.preRollIndex = 0;
       this.hasPreRollData = false;
-      this.totalProcessedBlocks = 0;
-      this.totalSilentBlocks = 0;
     }
   }
 
   /* ==========================================================================
-     3. AUDIO CAPTURE ENGINE WITH AUTO-RESUME
+     3. AUDIO CAPTURE ENGINE (DOM + SYSTEM LOOPBACK)
      ========================================================================== */
   class AudioCapture {
     constructor(options = {}) {
@@ -212,17 +198,19 @@
       this.mediaElement = null;
       this.isCapturing = false;
       this.mediaStream = null;
+      this.isLoopback = false;
     }
 
     attach(mediaElement) {
       if (!mediaElement) return false;
-      if (this.mediaElement === mediaElement && this.isCapturing) {
+      if (this.mediaElement === mediaElement && this.isCapturing && !this.isLoopback) {
         this.ensureAudioContextActive();
         return true;
       }
 
       this.detach();
       this.mediaElement = mediaElement;
+      this.isLoopback = false;
 
       try {
         if (typeof mediaElement.mozCaptureStream === 'function') {
@@ -273,6 +261,35 @@
       }
     }
 
+    async attachLoopback() {
+      this.detach();
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+            channelCount: 1
+          }
+        });
+
+        this.mediaStream = stream;
+        this.isLoopback = true;
+
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        this.audioCtx = new AudioContextClass();
+        this.ensureAudioContextActive();
+
+        this.sourceNode = this.audioCtx.createMediaStreamSource(this.mediaStream);
+        this.setupProcessor();
+        this.isCapturing = true;
+        return true;
+      } catch (err) {
+        console.warn('[AudioCapture] Loopback capture failed or permission denied:', err);
+        return false;
+      }
+    }
+
     bindMediaEventListeners() {
       if (!this.mediaElement) return;
       const onPlay = () => this.ensureAudioContextActive();
@@ -295,7 +312,8 @@
       const targetRate = this.targetSampleRate;
 
       this.processorNode.onaudioprocess = (e) => {
-        if (!this.isCapturing || (this.mediaElement && this.mediaElement.paused)) return;
+        if (!this.isCapturing) return;
+        if (!this.isLoopback && this.mediaElement && this.mediaElement.paused) return;
 
         const inputData = e.inputBuffer.getChannelData(0);
         let resampledData;
@@ -306,7 +324,7 @@
           resampledData = this.downsample(inputData, nativeSampleRate, targetRate);
         }
 
-        const currentTime = this.mediaElement ? this.mediaElement.currentTime : 0;
+        const currentTime = this.mediaElement ? this.mediaElement.currentTime : (Date.now() / 1000);
         this.onAudioProcess(resampledData, currentTime);
       };
 
@@ -346,6 +364,7 @@
 
     detach() {
       this.isCapturing = false;
+      this.isLoopback = false;
       if (this.processorNode) {
         this.processorNode.disconnect();
         this.processorNode.onaudioprocess = null;
@@ -355,13 +374,16 @@
         this.sourceNode.disconnect();
         this.sourceNode = null;
       }
+      if (this.mediaStream) {
+        this.mediaStream.getTracks().forEach(t => t.stop());
+        this.mediaStream = null;
+      }
       if (this.audioCtx && this.audioCtx.state !== 'closed') {
         try {
           this.audioCtx.close();
         } catch (e) {}
         this.audioCtx = null;
       }
-      this.mediaStream = null;
       this.mediaElement = null;
     }
   }
@@ -390,12 +412,10 @@
       this.textWrapper = document.createElement('div');
       this.textWrapper.className = 'subtitles-stack';
 
-      // Source language box
       this.originalPill = document.createElement('div');
       this.originalPill.className = 'subtitle-box source-box';
       this.originalPill.style.display = 'none';
 
-      // English translated box
       this.translatedPill = document.createElement('div');
       this.translatedPill.className = 'subtitle-box translated-box';
 
@@ -569,7 +589,7 @@
   }
 
   /* ==========================================================================
-     5. NATIVE TEXTTRACK & PIP INJECTOR (DUAL TRACK)
+     5. NATIVE TEXTTRACK & PIP INJECTOR
      ========================================================================== */
   class TrackInjector {
     constructor(mediaElement) {
@@ -800,6 +820,12 @@
       return document.querySelector('video') || document.querySelector('audio');
     }
 
+    hasDrmKeys() {
+      const media = this.getActiveMedia();
+      if (!media) return false;
+      return !!(media.mediaKeys || media.webkitMediaKeys);
+    }
+
     isDomainWhitelisted(whitelistDomains = []) {
       const currentHost = window.location.hostname.toLowerCase();
       return whitelistDomains.some(domain => {
@@ -838,6 +864,7 @@
     constructor() {
       this.settings = null;
       this.isActive = false;
+      this.audioSourceMode = 'mediaElement'; // 'mediaElement' | 'loopback'
       this.mediaDetector = null;
       this.audioCapture = null;
       this.vad = null;
@@ -845,7 +872,6 @@
       this.trackInjector = null;
       this.srtManager = null;
       this.chunkSequence = 0;
-      this.drmNotified = false;
 
       this.init();
     }
@@ -853,6 +879,7 @@
     async init() {
       const res = await browser.runtime.sendMessage({ type: 'GET_SETTINGS' }).catch(() => null);
       this.settings = (res && res.settings) ? res.settings : {};
+      this.audioSourceMode = this.settings.audioSourceMode || 'mediaElement';
 
       this.srtManager = new SRTManager();
       this.overlay = new SubtitleOverlay(this.settings.subtitleStyle || {});
@@ -862,8 +889,7 @@
         silenceThresholdDb: this.settings.vadSilenceThresholdDb ?? -40,
         silenceDurationMs: this.settings.vadSilenceDurationMs ?? 250,
         maxChunkDurationMs: this.settings.maxChunkDurationMs ?? 2200,
-        onChunkReady: (chunk) => this.handleChunkReady(chunk),
-        onDrmSilenceDetected: () => this.handleDrmDetected()
+        onChunkReady: (chunk) => this.handleChunkReady(chunk)
       });
 
       this.audioCapture = new AudioCapture({
@@ -893,20 +919,14 @@
       }
     }
 
-    handleDrmDetected() {
-      if (this.drmNotified) return;
-      this.drmNotified = true;
-      this.overlay.showCue("Protected DRM Media Detected - Audio Stream Restricted");
-    }
-
     handleMediaFound(mediaEl) {
-      if (this.isActive && !this.trackInjector) {
+      if (this.isActive && !this.trackInjector && this.audioSourceMode === 'mediaElement') {
         this.trackInjector = new TrackInjector(mediaEl);
       }
     }
 
     handleMediaPlay(mediaEl) {
-      if (this.isActive) {
+      if (this.isActive && this.audioSourceMode === 'mediaElement') {
         this.audioCapture.attach(mediaEl);
         if (!this.trackInjector) {
           this.trackInjector = new TrackInjector(mediaEl);
@@ -915,19 +935,28 @@
     }
 
     handleMediaPause(mediaEl) {
-      if (this.isActive && this.vad) {
+      if (this.isActive && this.vad && this.audioSourceMode === 'mediaElement') {
         this.vad.flush(mediaEl.currentTime);
       }
     }
 
-    start() {
+    async start() {
       this.isActive = true;
-      const activeMedia = this.mediaDetector.getActiveMedia();
-      if (activeMedia) {
-        this.audioCapture.attach(activeMedia);
-        this.trackInjector = new TrackInjector(activeMedia);
+      if (this.audioSourceMode === 'loopback') {
+        const success = await this.audioCapture.attachLoopback();
+        if (success) {
+          this.overlay.showCue("🎙️ System Audio Loopback Active");
+        } else {
+          this.overlay.showCue("Microphone / Loopback permission required");
+        }
+      } else {
+        const activeMedia = this.mediaDetector.getActiveMedia();
+        if (activeMedia) {
+          this.audioCapture.attach(activeMedia);
+          this.trackInjector = new TrackInjector(activeMedia);
+        }
+        this.overlay.showCue("Real-Time Translation Active");
       }
-      this.overlay.showCue("Real-Time Translation Active");
     }
 
     stop() {
@@ -983,12 +1012,24 @@
             sendResponse({ success: true, isActive: this.isActive });
             break;
 
+          case 'SET_AUDIO_SOURCE':
+            this.audioSourceMode = message.sourceMode;
+            if (this.isActive) {
+              this.start();
+            }
+            sendResponse({ success: true, sourceMode: this.audioSourceMode });
+            break;
+
           case 'GET_STATUS': {
             const media = this.mediaDetector ? this.mediaDetector.getActiveMedia() : null;
+            const hasDrm = this.mediaDetector ? this.mediaDetector.hasDrmKeys() : false;
             sendResponse({
               success: true,
               isActive: this.isActive,
               hasMedia: !!media,
+              hasDrm: hasDrm,
+              isLoopback: this.audioCapture ? this.audioCapture.isLoopback : false,
+              sourceMode: this.audioSourceMode,
               isWhitelisted: this.mediaDetector ? this.mediaDetector.isDomainWhitelisted(this.settings?.whitelistDomains || []) : false,
               domain: window.location.hostname,
               mediaInfo: media ? {
@@ -1020,6 +1061,9 @@
 
           case 'UPDATE_SETTINGS': {
             this.settings = message.settings;
+            if (this.settings.audioSourceMode) {
+              this.audioSourceMode = this.settings.audioSourceMode;
+            }
             if (this.overlay && this.settings.subtitleStyle) {
               this.overlay.updateStyleOptions(this.settings.subtitleStyle);
             }

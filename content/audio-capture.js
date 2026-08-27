@@ -1,6 +1,6 @@
 /**
- * Audio Capture Engine for HTML5 Media Elements in Firefox
- * Uses mozCaptureStream / captureStream and Web Audio graph to extract audio without muting playback.
+ * Audio Capture Engine for HTML5 Media Elements & System Audio Loopback
+ * Supports DOM video capture (YouTube/Twitch) and System Loopback/Mic capture (Netflix/DRM).
  */
 export class AudioCapture {
   constructor(options = {}) {
@@ -12,17 +12,21 @@ export class AudioCapture {
     this.mediaElement = null;
     this.isCapturing = false;
     this.mediaStream = null;
+    this.isLoopback = false;
   }
 
   attach(mediaElement) {
     if (!mediaElement) return false;
-    if (this.mediaElement === mediaElement && this.isCapturing) return true;
+    if (this.mediaElement === mediaElement && this.isCapturing && !this.isLoopback) {
+      this.ensureAudioContextActive();
+      return true;
+    }
 
     this.detach();
     this.mediaElement = mediaElement;
+    this.isLoopback = false;
 
     try {
-      // 1. Obtain MediaStream from element
       if (typeof mediaElement.mozCaptureStream === 'function') {
         this.mediaStream = mediaElement.mozCaptureStream();
       } else if (typeof mediaElement.captureStream === 'function') {
@@ -30,21 +34,19 @@ export class AudioCapture {
       }
 
       if (!this.mediaStream || this.mediaStream.getAudioTracks().length === 0) {
-        console.warn('[AudioCapture] No audio track found in media stream. Falling back to createMediaElementSource.');
         return this.attachViaElementSource(mediaElement);
       }
 
-      // 2. Setup Web Audio Graph
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
       this.audioCtx = new AudioContextClass();
+      this.ensureAudioContextActive();
 
       this.sourceNode = this.audioCtx.createMediaStreamSource(this.mediaStream);
       this.setupProcessor();
       this.isCapturing = true;
-      console.log('[AudioCapture] Successfully attached to media element via MediaStream.');
+      this.bindMediaEventListeners();
       return true;
     } catch (err) {
-      console.warn('[AudioCapture] captureStream failed:', err, 'Trying createMediaElementSource...');
       return this.attachViaElementSource(mediaElement);
     }
   }
@@ -55,9 +57,9 @@ export class AudioCapture {
       if (!this.audioCtx) {
         this.audioCtx = new AudioContextClass();
       }
+      this.ensureAudioContextActive();
+
       this.sourceNode = this.audioCtx.createMediaElementSource(mediaElement);
-      
-      // When using createMediaElementSource, we MUST route to audioCtx.destination so user can hear it!
       const gainNode = this.audioCtx.createGain();
       gainNode.gain.value = 1.0;
       this.sourceNode.connect(gainNode);
@@ -65,11 +67,55 @@ export class AudioCapture {
 
       this.setupProcessor();
       this.isCapturing = true;
-      console.log('[AudioCapture] Attached via createMediaElementSource.');
+      this.bindMediaEventListeners();
       return true;
     } catch (err) {
-      console.error('[AudioCapture] Failed to capture audio from media element:', err);
+      console.error('[AudioCapture] Failed to attach audio source:', err);
       return false;
+    }
+  }
+
+  async attachLoopback() {
+    this.detach();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false,
+          channelCount: 1
+        }
+      });
+
+      this.mediaStream = stream;
+      this.isLoopback = true;
+
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      this.audioCtx = new AudioContextClass();
+      this.ensureAudioContextActive();
+
+      this.sourceNode = this.audioCtx.createMediaStreamSource(this.mediaStream);
+      this.setupProcessor();
+      this.isCapturing = true;
+      console.log('[AudioCapture] System Loopback/Mic capture attached.');
+      return true;
+    } catch (err) {
+      console.warn('[AudioCapture] Loopback capture failed or permission denied:', err);
+      return false;
+    }
+  }
+
+  bindMediaEventListeners() {
+    if (!this.mediaElement) return;
+    const onPlay = () => this.ensureAudioContextActive();
+    this.mediaElement.addEventListener('play', onPlay);
+    this.mediaElement.addEventListener('playing', onPlay);
+    this.mediaElement.addEventListener('timeupdate', onPlay, { once: true });
+  }
+
+  ensureAudioContextActive() {
+    if (this.audioCtx && this.audioCtx.state === 'suspended') {
+      this.audioCtx.resume().catch(() => {});
     }
   }
 
@@ -81,7 +127,8 @@ export class AudioCapture {
     const targetRate = this.targetSampleRate;
 
     this.processorNode.onaudioprocess = (e) => {
-      if (!this.isCapturing || (this.mediaElement && this.mediaElement.paused)) return;
+      if (!this.isCapturing) return;
+      if (!this.isLoopback && this.mediaElement && this.mediaElement.paused) return;
 
       const inputData = e.inputBuffer.getChannelData(0);
       let resampledData;
@@ -89,16 +136,14 @@ export class AudioCapture {
       if (nativeSampleRate === targetRate) {
         resampledData = new Float32Array(inputData);
       } else {
-        // Downsample to 16,000 Hz
         resampledData = this.downsample(inputData, nativeSampleRate, targetRate);
       }
 
-      const currentTime = this.mediaElement ? this.mediaElement.currentTime : 0;
+      const currentTime = this.mediaElement ? this.mediaElement.currentTime : (Date.now() / 1000);
       this.onAudioProcess(resampledData, currentTime);
     };
 
     this.sourceNode.connect(this.processorNode);
-    // Connect to a dummy gain to keep processor running without altering speaker output
     const dummyGain = this.audioCtx.createGain();
     dummyGain.gain.value = 0;
     this.processorNode.connect(dummyGain);
@@ -128,19 +173,13 @@ export class AudioCapture {
     return result;
   }
 
-  resume() {
-    if (this.audioCtx && this.audioCtx.state === 'suspended') {
-      this.audioCtx.resume();
-    }
-    this.isCapturing = true;
-  }
-
   pause() {
     this.isCapturing = false;
   }
 
   detach() {
     this.isCapturing = false;
+    this.isLoopback = false;
     if (this.processorNode) {
       this.processorNode.disconnect();
       this.processorNode.onaudioprocess = null;
@@ -150,13 +189,16 @@ export class AudioCapture {
       this.sourceNode.disconnect();
       this.sourceNode = null;
     }
+    if (this.mediaStream) {
+      this.mediaStream.getTracks().forEach(t => t.stop());
+      this.mediaStream = null;
+    }
     if (this.audioCtx && this.audioCtx.state !== 'closed') {
       try {
         this.audioCtx.close();
       } catch (e) {}
       this.audioCtx = null;
     }
-    this.mediaStream = null;
     this.mediaElement = null;
   }
 }

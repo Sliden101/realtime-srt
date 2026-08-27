@@ -1,5 +1,5 @@
 /**
- * Popup Controller with Dual Subtitles and Multi-Track SRT Export
+ * Popup Controller with Audio Source Switcher (DOM vs System Loopback for DRM)
  */
 document.addEventListener('DOMContentLoaded', async () => {
   const toggleActive = document.getElementById('toggleActive');
@@ -14,6 +14,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   const btnOptions = document.getElementById('btnOptions');
   const liveFeedContainer = document.getElementById('liveFeedContainer');
   const btnClearFeed = document.getElementById('btnClearFeed');
+
+  const drmNotice = document.getElementById('drmNotice');
+  const btnSwitchToLoopback = document.getElementById('btnSwitchToLoopback');
+  const radioMediaElement = document.getElementById('radioMediaElement');
+  const radioLoopback = document.getElementById('radioLoopback');
 
   const btnExportEnglish = document.getElementById('btnExportEnglish');
   const btnExportOriginal = document.getElementById('btnExportOriginal');
@@ -45,6 +50,13 @@ document.addEventListener('DOMContentLoaded', async () => {
       currentSettings = res.settings;
       selectEngine.value = currentSettings.activeEngine || 'groq';
       checkDualSubtitles.checked = !!(currentSettings.enableSourceLanguage || currentSettings.subtitleStyle?.dualLanguage);
+
+      if (currentSettings.audioSourceMode === 'loopback') {
+        radioLoopback.checked = true;
+      } else {
+        radioMediaElement.checked = true;
+      }
+
       checkApiKeyPrompt();
       updateWhitelistButton();
     }
@@ -89,23 +101,33 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (res && res.success) {
         toggleActive.checked = res.isActive;
         if (res.isActive) {
-          statusIndicator.textContent = 'Translating';
+          statusIndicator.textContent = res.isLoopback ? 'Loopback Active' : 'Translating';
           statusIndicator.className = 'badge badge-active';
         } else {
           statusIndicator.textContent = 'Offline';
           statusIndicator.className = 'badge badge-inactive';
         }
 
-        if (res.hasMedia) {
+        // Handle DRM Notice
+        if (res.hasDrm && !res.isLoopback) {
+          drmNotice.style.display = 'flex';
+        } else {
+          drmNotice.style.display = 'none';
+        }
+
+        if (res.isLoopback) {
+          mediaStatusText.textContent = 'Capturing system loopback/mic audio';
+          mediaStatusText.style.color = '#34D399';
+        } else if (res.hasMedia) {
           if (res.mediaInfo && !res.mediaInfo.paused) {
-            mediaStatusText.textContent = 'Media playing (Audio capture live)';
+            mediaStatusText.textContent = 'HTML5 video playing (Audio live)';
             mediaStatusText.style.color = '#34D399';
           } else {
-            mediaStatusText.textContent = 'Media detected on page (Paused)';
+            mediaStatusText.textContent = 'HTML5 video detected (Paused)';
             mediaStatusText.style.color = '#F8FAFC';
           }
         } else {
-          mediaStatusText.textContent = 'No active video/audio element found';
+          mediaStatusText.textContent = 'No HTML5 video element on page';
           mediaStatusText.style.color = '#94A3B8';
         }
       }
@@ -164,6 +186,36 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateTabStatus();
   });
 
+  async function setAudioSource(mode) {
+    if (currentSettings) {
+      currentSettings.audioSourceMode = mode;
+      await browser.runtime.sendMessage({
+        type: 'SAVE_SETTINGS',
+        settings: { audioSourceMode: mode }
+      });
+      if (activeTab && activeTab.id) {
+        browser.tabs.sendMessage(activeTab.id, {
+          type: 'SET_AUDIO_SOURCE',
+          sourceMode: mode
+        }).catch(() => {});
+      }
+      updateTabStatus();
+    }
+  }
+
+  radioMediaElement.addEventListener('change', () => {
+    if (radioMediaElement.checked) setAudioSource('mediaElement');
+  });
+
+  radioLoopback.addEventListener('change', () => {
+    if (radioLoopback.checked) setAudioSource('loopback');
+  });
+
+  btnSwitchToLoopback.addEventListener('click', () => {
+    radioLoopback.checked = true;
+    setAudioSource('loopback');
+  });
+
   checkDualSubtitles.addEventListener('change', async () => {
     const isDual = checkDualSubtitles.checked;
     if (currentSettings) {
@@ -216,7 +268,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  // Export handlers
   async function triggerExport(exportType, label) {
     if (activeTab && activeTab.id) {
       try {
