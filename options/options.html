@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RealTime Audio Trans - Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="options-layout">
+    <!-- Sidebar / Brand -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">
+          <!-- Lucide Subtitles / Languages icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 13h4"/><path d="M15 13h2"/><path d="M7 9h2"/><path d="M13 9h4"/><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h2>RealTime Trans</h2>
+          <span>Configuration & Keys</span>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <a href="#section-engines" class="nav-item active">
+          <!-- Lucide Zap icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          Translation Engines
+        </a>
+        <a href="#section-whitelist" class="nav-item">
+          <!-- Lucide Shield Check icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+          Domain Whitelist
+        </a>
+        <a href="#section-subtitles" class="nav-item">
+          <!-- Lucide Subtitles icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 13h4"/><path d="M15 13h2"/><path d="M7 9h2"/><path d="M13 9h4"/><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Subtitle Styling
+        </a>
+        <a href="#section-audio" class="nav-item">
+          <!-- Lucide Volume-2 icon -->
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          Audio & VAD Slicing
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="badge-free">100% Free & Open Source</div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Section: Engines & Free API Keys -->
+      <section id="section-engines" class="config-section">
+        <div class="section-header">
+          <h3>⚡ Translation Engines & 100% Free Keys</h3>
+          <p>Choose your preferred speech translation backend. All options below are 100% free.</p>
+        </div>
+
+        <div class="card-grid">
+          <!-- Groq Free Tier Card -->
+          <div class="setting-card">
+            <div class="card-top">
+              <div class="card-title-group">
+                <h4>Groq Whisper Free Tier (Top Recommended)</h4>
+                <span class="pill-fastest">~150ms Speed</span>
+              </div>
+              <a href="https://console.groq.com/keys" target="_blank" class="link-external">
+                Get Free Key (15s)
+                <!-- Lucide External Link -->
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+              </a>
+            </div>
+            <p class="setting-desc">Groq LPUs process audio with Whisper-Large-v3 in under 180ms. Free tier requires no credit card and gives thousands of daily translation calls.</p>
+            <div class="form-group">
+              <label for="inputGroqKey">Groq API Key</label>
+              <input type="password" id="inputGroqKey" class="form-input" placeholder="gsk_...">
+            </div>
+          </div>
+
+          <!-- In-Browser Local AI Card -->
+          <div class="setting-card">
+            <div class="card-top">
+              <div class="card-title-group">
+                <h4>In-Browser Transformers.js (Zero-Key Offline)</h4>
+                <span class="pill-offline">100% Private</span>
+              </div>
+            </div>
+            <p class="setting-desc">Runs quantized Whisper ONNX directly inside Firefox via WebGPU or WASM. No API key, no accounts, and zero internet requests required.</p>
+            <div class="form-group">
+              <div class="info-box">
+                <!-- Lucide Check icon -->
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>Ready to use out-of-the-box with zero configuration.</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Google Gemini Free Tier Card -->
+          <div class="setting-card">
+            <div class="card-top">
+              <div class="card-title-group">
+                <h4>Google Gemini 2.0 Flash Audio (Free Tier)</h4>
+                <span class="pill-free">Google AI Studio</span>
+              </div>
+              <a href="https://aistudio.google.com/app/apikey" target="_blank" class="link-external">
+                Get Free Key
+                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>
+              </a>
+            </div>
+            <p class="setting-desc">Multimodal audio translation with deep slang and context comprehension via Google AI Studio free tier.</p>
+            <div class="form-group">
+              <label for="inputGeminiKey">Gemini API Key</label>
+              <input type="password" id="inputGeminiKey" class="form-input" placeholder="AIzaSy...">
+            </div>
+          </div>
+
+          <!-- Localhost Endpoint Card -->
+          <div class="setting-card">
+            <div class="card-top">
+              <div class="card-title-group">
+                <h4>Local Self-Hosted Server (faster-whisper)</h4>
+                <span class="pill-local">Localhost</span>
+              </div>
+            </div>
+            <p class="setting-desc">Connects to your self-hosted local Whisper instance (e.g. faster-whisper-server or whisper.cpp on port 8000).</p>
+            <div class="form-group">
+              <label for="inputLocalUrl">Endpoint URL</label>
+              <input type="text" id="inputLocalUrl" class="form-input" value="http://localhost:8000/v1/audio/translations">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section: Domain Whitelist -->
+      <section id="section-whitelist" class="config-section">
+        <div class="section-header">
+          <h3>🛡️ Domain Whitelist Management</h3>
+          <p>The extension will automatically activate audio capture and translation on these domains.</p>
+        </div>
+
+        <div class="setting-card">
+          <div class="switch-row">
+            <div>
+              <strong>Auto-start translation on whitelisted sites</strong>
+              <p class="setting-desc">Automatically starts translation as soon as video playback is detected.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="checkAutoStart" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="whitelist-input-row">
+            <input type="text" id="inputNewDomain" class="form-input" placeholder="e.g. crunchyroll.com, bilibili.tv">
+            <button id="btnAddDomain" class="btn-secondary">+ Add Domain</button>
+          </div>
+
+          <div class="whitelist-tags" id="whitelistTagsContainer">
+            <!-- Tags will populate dynamically -->
+          </div>
+        </div>
+      </section>
+
+      <!-- Section: Subtitle Appearance -->
+      <section id="section-subtitles" class="config-section">
+        <div class="section-header">
+          <h3>📺 Subtitle Appearance & Overlay</h3>
+          <p>Customize the look and feel of the floating subtitles across all video players.</p>
+        </div>
+
+        <div class="setting-card">
+          <!-- Live Preview -->
+          <div class="preview-box">
+            <div class="preview-label">Live Preview</div>
+            <div id="previewSubtitlePill" class="preview-subtitle-pill">
+              <span id="previewOriginal" class="preview-orig" style="display: none;">こんにちは、世界！</span>
+              <span id="previewTranslated" class="preview-trans">Hello, welcome to real-time translation!</span>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <div class="form-group">
+              <label for="rangeFontSize">Font Size: <span id="valFontSize">22px</span></label>
+              <input type="range" id="rangeFontSize" min="14" max="36" value="22" class="form-range">
+            </div>
+
+            <div class="form-group">
+              <label for="colorText">Text Color</label>
+              <input type="color" id="colorText" value="#FFFFFF" class="form-color">
+            </div>
+
+            <div class="form-group">
+              <label for="rangeOpacity">Background Opacity: <span id="valOpacity">78%</span></label>
+              <input type="range" id="rangeOpacity" min="0" max="100" value="78" class="form-range">
+            </div>
+
+            <div class="form-group checkbox-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="checkDualLanguage">
+                <span>Dual Subtitle Mode (Show Original Foreign Speech + English)</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Section: Audio Slicing & VAD -->
+      <section id="section-audio" class="config-section">
+        <div class="section-header">
+          <h3>🎙️ Audio & Voice Activity Detection (VAD) Tuning</h3>
+          <p>Fine-tune real-time speech slicing and sensitivity.</p>
+        </div>
+
+        <div class="setting-card">
+          <div class="settings-grid">
+            <div class="form-group">
+              <label for="rangeVADThreshold">Silence Sensitivity Threshold: <span id="valVADThreshold">-40 dB</span></label>
+              <input type="range" id="rangeVADThreshold" min="-55" max="-25" value="-40" class="form-range">
+              <span class="setting-help">Lower values (-50dB) capture quiet speech; higher values (-30dB) filter out noisy backgrounds.</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Footer Bar -->
+      <div class="footer-bar">
+        <div id="toastMessage" class="toast" style="display: none;">Settings saved successfully!</div>
+        <div class="footer-actions">
+          <button id="btnResetDefaults" class="btn-secondary">Reset Defaults</button>
+          <button id="btnSaveSettings" class="btn-primary">
+            <!-- Lucide Check -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Save Settings
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>
